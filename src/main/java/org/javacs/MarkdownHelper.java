@@ -11,6 +11,7 @@ import java.util.StringJoiner;
 import java.util.function.Function;
 import java.util.logging.Logger;
 import java.util.regex.Pattern;
+import javax.xml.XMLConstants;
 import javax.xml.parsers.DocumentBuilderFactory;
 import javax.xml.parsers.ParserConfigurationException;
 import javax.xml.transform.OutputKeys;
@@ -49,8 +50,7 @@ public class MarkdownHelper {
     private static Document parse(String html) {
         try {
             var xml = "<wrapper>" + html + "</wrapper>";
-            var factory = DocumentBuilderFactory.newInstance();
-            factory.setNamespaceAware(false);
+            var factory = secureDocumentBuilderFactory();
             var builder = factory.newDocumentBuilder();
             return builder.parse(new InputSource(new StringReader(xml)));
         } catch (ParserConfigurationException | SAXException | IOException e) {
@@ -72,7 +72,7 @@ public class MarkdownHelper {
 
     private static String print(Document doc) {
         try {
-            var tf = TransformerFactory.newInstance();
+            var tf = secureTransformerFactory();
             var transformer = tf.newTransformer();
             transformer.setOutputProperty(OutputKeys.OMIT_XML_DECLARATION, "yes");
             var writer = new StringWriter();
@@ -82,6 +82,29 @@ public class MarkdownHelper {
         } catch (TransformerException e) {
             throw new RuntimeException(e);
         }
+    }
+
+    static DocumentBuilderFactory secureDocumentBuilderFactory() throws ParserConfigurationException {
+        var factory = DocumentBuilderFactory.newInstance();
+        factory.setNamespaceAware(false);
+        factory.setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true);
+        factory.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true);
+        factory.setFeature("http://xml.org/sax/features/external-general-entities", false);
+        factory.setFeature("http://xml.org/sax/features/external-parameter-entities", false);
+        factory.setFeature("http://apache.org/xml/features/nonvalidating/load-external-dtd", false);
+        factory.setXIncludeAware(false);
+        factory.setExpandEntityReferences(false);
+        factory.setAttribute(XMLConstants.ACCESS_EXTERNAL_DTD, "");
+        factory.setAttribute(XMLConstants.ACCESS_EXTERNAL_SCHEMA, "");
+        return factory;
+    }
+
+    static TransformerFactory secureTransformerFactory() throws TransformerException {
+        var factory = TransformerFactory.newInstance();
+        factory.setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true);
+        factory.setAttribute(XMLConstants.ACCESS_EXTERNAL_DTD, "");
+        factory.setAttribute(XMLConstants.ACCESS_EXTERNAL_STYLESHEET, "");
+        return factory;
     }
 
     private static void check(CharBuffer in, char expected) {
